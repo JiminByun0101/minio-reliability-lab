@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+  name: warp-exporter
+  namespace: minio-lab
+spec: 
+  replicas: 1
+  selector:
+    matchLabels:
+      app: warp-exporter
+  template:
+    metadata:
+      labels:
+        app: warp-exporter
+    spec:
+      imagePullSecrets:
+        - name: artifact-registry    
+      containers:
+      - name: warp-exporter
+        image: us-central1-docker.pkg.dev/minio-lab-haren/minio-lab/warp-exporter:0.2
+        imagePullPolicy: Always
+        ports: 
+          - containerPort: 8080
+        env: 
+          - name: WARP_HOST
+            value: "minio.minio-lab.svc.cluster.local:9000"
+          - name: WARP_ACCESS_KEY
+            value: "minioadmin"
+          - name: WARP_SECRET_KEY
+            value: "minioadmin123"
+          - name: WARP_BUCKET
+            value: "warp-exporter-bench"
+          - name: WARP_DURATION
+            value: "60s"
+          - name: WARP_INTERVAL
+            value: "5m"
+          - name: WARP_CONCURRENT
+            value: "20"

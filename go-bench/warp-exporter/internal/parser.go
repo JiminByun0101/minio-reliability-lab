@@ -2,6 +2,8 @@ package internal
 
 import (
 	"fmt"
+	"os"
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -44,20 +46,29 @@ func ParseWarpPutSummary(stdout string) (WarpSummary, error) {
 		LatencyMs: 					 map[string]float64{},
 	}
 
-	// 0) Errs (required)
+	if os.Getenv("DEBUG_WARP_PARSER") == "1" {
+    log.Printf("[parser] raw warp output:\n%s", stdout)
+	}
+
+	// 0) Errs (optional — missing means zero)
+	log.Printf("[parser] parsing Errs")
 	if m := reErrs.FindStringSubmatch(stdout); len(m) == 2 {
 		errs, err := strconv.Atoi(strings.TrimSpace(m[1]))
 		if err != nil {
 			return s, fmt.Errorf("parse failed: bad Errs value %q", m[1])
 		}
 		s.Errors = errs
+		log.Printf("[parser] Errs=%d", errs)
 	} else {
-		return s, fmt.Errorf("parse failed: missing Errs:<N> in Warp output")
+		s.Errors = 0
+		log.Printf("[parser] Errs not present in warp output, defaulting to 0")
 	}
 
 	// 1) Average throughput/ops (required)
+	log.Printf("[parser] parsing Average throughput")
 	avg := reAvg.FindStringSubmatch(stdout)
 	if len(avg) < 5 {
+		log.Printf("[parser] Average line not found")
 		return s, fmt.Errorf("parse failed: missing average line (* Average: ... MiB/s, ... obj/s)")
 	}
 	var err error
@@ -68,15 +79,23 @@ func ParseWarpPutSummary(stdout string) (WarpSummary, error) {
 	s.AvgOpsPerSec, err = parseFloat(avg[3])
  	if err != nil {
   	return s, fmt.Errorf("parse failed: bad avg ops/s: %w", err)
- }
+	}
+
+ 	log.Printf(
+    "[parser] AvgThroughput=%.2f MiB/s AvgOps=%.2f ops/s",
+    s.AvgThroughputMiB,
+    s.AvgOpsPerSec,
+	)
  
 	// 2) Windowed throughput (optional)
+	log.Printf("[parser] parsing windowed throughput")
  	if m:= reWinFastest.FindStringSubmatch(stdout); len(m) >= 4 {
 		v, convErr := toMiBps(m[1], m[3])
 		if convErr != nil {
 			return s, fmt.Errorf("parse failed: bad fastest window throughput: %w", convErr)
 		}
 		s.WindowThroughputMiB["fastest"] = v
+		log.Printf("[parser] fastest=%.2f MiB/s", v)
 	}
 	if m := reWinMedian.FindStringSubmatch(stdout); len(m) >= 4 {
 		v, convErr := toMiBps(m[1], m[3])
@@ -84,6 +103,7 @@ func ParseWarpPutSummary(stdout string) (WarpSummary, error) {
 			return s, fmt.Errorf("parse failed: bad median window throughput: %w", convErr)
 		}
 		s.WindowThroughputMiB["median"] = v
+		log.Printf("[parser] median=%.2f MiB/s", v)
 	}
 	if m := reWinSlowest.FindStringSubmatch(stdout); len(m) >= 4 {
 		v, convErr := toMiBps(m[1], m[3])
@@ -91,11 +111,14 @@ func ParseWarpPutSummary(stdout string) (WarpSummary, error) {
 			return s, fmt.Errorf("parse failed: bad slowest window throughput: %w", convErr)
 		}
 		s.WindowThroughputMiB["slowest"] = v
+		log.Printf("[parser] slowest=%.2f MiB/s", v)
 	}
 
 	// 3) Latency distribution (required)
+	log.Printf("[parser] parsing latency distribution")
 	req := reReqs.FindStringSubmatch(stdout)
 	if len(req) < 19 {
+		log.Printf("[parser] latency line not found")
 		return s, fmt.Errorf("parse failed: missing latency line (* Reqs: Avg: ... 50%%: ... 99%%: ...)")
 	}
 
@@ -125,8 +148,17 @@ func ParseWarpPutSummary(stdout string) (WarpSummary, error) {
 	if err != nil {
 		return s, fmt.Errorf("parse failed: bad slowest latency: %w", err)
 	}
+	log.Printf(
+    "[parser] latency ms avg=%.2f p50=%.2f p90=%.2f p99=%.2f",
+    s.LatencyMs["avg"],
+    s.LatencyMs["p50"],
+    s.LatencyMs["p90"],
+    s.LatencyMs["p99"],
+	)
 
+	log.Printf("[parser] parse completed successfully")
 	return s, nil
+
 }
 
 func parseFloat(s string) (float64, error) {
