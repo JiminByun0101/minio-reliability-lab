@@ -2,6 +2,7 @@ Reqs: 582, Errs:0, Objs:582, Bytes: 582.0MiB
  -       PUT Average: 10 Obj/s, 9.7MiB/s; Current 19 Obj/s, 18.7MiB/s, 1119.4 ms/req
 
 Report: PUT. Concurrency: 20. Ran: 1m0s
+ * Average: 9.98 MiB/s, 9.98 obj/s
  * Reqs: Avg: 3483.7ms, 50%: 3915.3ms, 90%: 4384.4ms, 99%: 4726.0ms, Fastest: 509.2ms, Slowest: 15595.1ms, StdDev: 983.2ms
 
 Throughput, split into 60 x 1s:
